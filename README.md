@@ -37,6 +37,18 @@ marketplace、插件和 MCP 配置，带调试端口启动 ZCode，并在 ZCode 
 
 ## Quick start
 
+退出 ZCode，使用 Node.js 22.5+ 和 npm 启动（推荐 Node 24）：
+
+```bash
+npx zcode-plus@latest
+```
+
+保留启动终端，另开终端运行 `npx zcode-plus doctor`。也可以运行 `npm install -g zcode-plus` 后使用 `zcode-plus`。升级时先退出 ZCode，再运行 `npx zcode-plus@latest`。镜像未同步时可加 `npx --registry=https://registry.npmjs.org zcode-plus@latest`。
+
+npm 版将插件和 MCP 运行文件保存在 `~/.zcode/zcode-plus/runtime`（随 `ZCODE_STORAGE_DIR` 变化）。首次启动会接管可识别的旧源码注册。卸载时先退出 ZCode，运行 `npx zcode-plus uninstall`，全局安装用户再运行 `npm uninstall -g zcode-plus`。
+
+### 从源码运行
+
 ```bash
 git clone https://github.com/goodyorkye/zcode-plus.git
 cd zcode-plus

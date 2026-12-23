@@ -1,3 +1,4 @@
+import { managedRoot, prepareRuntime, removeRuntime, canMigrate, isInstallation } from './runtime.mjs';
 import { selectionOptions, configureDraft, draftState, propsOf, checkSelection } from './selection.mjs';
 // Core helpers for zcode-plus.
 // Node >= 22 (global WebSocket is used for CDP).
@@ -10,8 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveZcodePaths } from './platform.mjs';
 
-export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-export const VERSION = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+const SOURCE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+export const ROOT = managedRoot(SOURCE, dataRoot());
+export const VERSION = JSON.parse(readFileSync(path.join(SOURCE, 'package.json'), 'utf8')).version;
 export const MARKET_NAME = 'zcode-plus-local';
 export const PLUGIN_NAME = 'zcode-plus';
 export const PLUGIN_ID = `${PLUGIN_NAME}@${MARKET_NAME}`;
@@ -67,6 +69,7 @@ export function listMarketplaces() {
 }
 
 export function mcpServerConfig() {
+  prepareRuntime(SOURCE, ROOT, VERSION);
   if (process.env.ZCODE_PLUS_NODE) {
     return {
       type: 'stdio',
@@ -98,7 +101,8 @@ export function ensureMcpConfig({ remove = false, dryRun = false } = {}) {
   cfg.mcp ??= {};
   const servers = cfg.mcp.servers ??= {};
   const prev = servers[PLUGIN_NAME];
-  if (prev !== undefined && prev?.args?.[0] !== path.join(ROOT, 'src', 'mcp-server.mjs')) {
+  if (prev !== undefined && prev?.args?.[0] !== path.join(ROOT, 'src', 'mcp-server.mjs')
+      && (remove || SOURCE === ROOT || !canMigrate(prev))) {
     throw new Error('Existing zcode-plus entry belongs to another installation: ' + configPath);
   }
   const server = remove ? undefined : mcpServerConfig();
@@ -130,6 +134,7 @@ export function uninstall(dryRun = false) {
     if (plugin) runZcodeCli(['plugins', 'uninstall', PLUGIN_ID, '--scope', 'user', '--force', '--json']);
     runZcodeCli(['plugins', 'marketplace', 'remove', MARKET_NAME, '--json']);
   }
+  if (!dryRun) removeRuntime(SOURCE, ROOT);
   return { dryRun, plugin, marketplace: !!market, mcp: mcp.changed };
 }
 
@@ -141,7 +146,20 @@ export function getPluginEntry() {
   }
 }
 
+export function needsMigration() {
+  if (SOURCE === ROOT) return false;
+  const market = listMarketplaces().find(m => m.name === MARKET_NAME);
+  const old = market?.source?.path;
+  if (market && old !== ROOT && !isInstallation(old) &&
+      !(old && canMigrate({type:'stdio',args:[path.join(old,'src','mcp-server.mjs')]}))) {
+    throw new Error('Unknown marketplace source: ' + old);
+  }
+  return old !== ROOT;
+}
+
 export function installPlugin() {
+  const migrating = needsMigration();
+  prepareRuntime(SOURCE, ROOT, VERSION);
   const steps = [];
   let addError = '';
   try {
@@ -151,6 +169,7 @@ export function installPlugin() {
     addError = String((e && e.stderr) || (e && e.message) || e).slice(0, 600);
     steps.push({ step: 'marketplace add', ok: false, note: addError });
   }
+  if (migrating && needsMigration()) throw new Error('Marketplace registration failed: ' + addError);
   let installError = '';
   try {
     const out = runZcodeCli(['plugins', 'install', PLUGIN_ID, '--scope', 'user', '--json']);

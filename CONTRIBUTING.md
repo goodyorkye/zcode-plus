@@ -47,3 +47,13 @@ Thanks for taking the time to improve zcode-plus.
 Please include: OS, ZCode version, Node version (when invoked through Node),
 steps to reproduce and the relevant log lines from ZCode's log directory
 (`~/.zcode/v2/logs/`).
+
+## Publishing
+
+Keep package.json, marketplace.json and plugin/.zcode-plugin/plugin.json on the
+same version. After CI passes, publish a stable GitHub Release tagged
+`vX.Y.Z` on that commit. The `publish.yml` workflow tests the tagged source
+and publishes to npm through GitHub OIDC. Configure the package trusted
+publisher for `goodyorkye/zcode-plus`, file `publish.yml`, direct publishing
+enabled, no environment. No npm token is stored in GitHub.
+To retry before the version exists on npm, run the workflow on that tag.

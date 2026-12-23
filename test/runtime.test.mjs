@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { ROOT, VERSION } from '../src/core.mjs';
+import { prepareRuntime, removeRuntime, managedRoot, canMigrate } from '../src/runtime.mjs';
+
+test('runtime survives cache changes, supports upgrade and removes only owned files', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zcp 空格-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const source = path.join(dir,'_npx','abcdef','node_modules','zcode-plus');
+  const root = managedRoot(source,dir);
+  assert.equal(root,managedRoot(source.replace('abcdef','bbbbbb'),dir));
+  assert.equal(managedRoot(ROOT,dir),ROOT);
+  const prev = {type:'stdio',args:[path.join(source,'src','mcp-server.mjs')]};
+  assert.ok(canMigrate(prev));
+  assert.ok(!canMigrate({type:'stdio',args:[path.join(dir,'unknown.mjs')]}));
+  prepareRuntime(ROOT,root,VERSION);
+  const file = path.join(root,'package.json');
+  fs.writeFileSync(file,JSON.stringify({...JSON.parse(fs.readFileSync(file)),version:'0.1.0'}));
+  prepareRuntime(ROOT,root,VERSION);
+  assert.equal(JSON.parse(fs.readFileSync(file)).version,VERSION);
+  assert.ok(fs.existsSync(path.join(root,'plugin','.zcode-plugin','plugin.json')));
+  removeRuntime(ROOT,root);
+  assert.ok(!fs.existsSync(root));
+  fs.mkdirSync(root);
+  assert.throws(() => prepareRuntime(ROOT,root,VERSION));
+  assert.ok(fs.existsSync(root));
+});

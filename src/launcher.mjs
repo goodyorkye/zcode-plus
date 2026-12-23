@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import {
   cdpPort,
   ensureMcpConfig,
-  getPluginEntry,
+  getPluginEntry, needsMigration, VERSION,
   installPlugin,
   sleep,
 } from './core.mjs';
@@ -43,7 +43,7 @@ async function waitForCdpOrExit(child, port, timeoutMs = 30000) {
 export function prepareAll(log = () => {}) {
   const changed = [];
   let entry = getPluginEntry();
-  if (!entry || !entry.enabled) {
+  if (!entry || !entry.enabled || entry.version !== VERSION || needsMigration()) {
     log('[zcode-plus] installing local marketplace + plugin …');
     const r = installPlugin();
     entry = r.entry;

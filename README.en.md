@@ -12,7 +12,12 @@ The original workflow was tested with ZCode Desktop 4.2.1 on macOS.
 Windows and Linux support is experimental. The macOS and Windows wrappers can
 reuse Electron. For direct execution use Node 22.5+ with SQLite support.
 
-Quit ZCode, then run the following commands.
+Quit ZCode and run `npx zcode-plus@latest` with Node 22.5+ (24 recommended).
+Use `npx zcode-plus doctor` to check the installation. npm installs keep the
+extension and MCP runtime under `~/.zcode/zcode-plus/runtime` independently of
+the npm cache. To remove them, quit ZCode and run `npx zcode-plus uninstall`.
+
+Alternatively, run from source:
 
 ```sh
 git clone https://github.com/goodyorkye/zcode-plus.git

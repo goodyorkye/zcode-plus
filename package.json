@@ -1,9 +1,18 @@
 {
   "name": "zcode-plus",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Launch ZCode with a local extension + MCP bridge that creates project-scoped sessions inheriting the project's approval mode.",
   "license": "MIT",
-  "repository": "github:goodyorkye/zcode-plus",
+  "homepage": "https://github.com/goodyorkye/zcode-plus#readme",
+  "bugs": { "url": "https://github.com/goodyorkye/zcode-plus/issues" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/goodyorkye/zcode-plus.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "author": "zcode-plus contributors",
   "type": "module",
   "engines": {
@@ -27,7 +36,7 @@
   ],
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/cli.mjs && node --check src/selection.mjs && node --check src/core.mjs && node --check src/activity.mjs && node --check src/toolbar.mjs && node --check src/lock.mjs && node --check src/launcher.mjs && node --check src/platform.mjs && node --check src/mcp-server.mjs && node --check bin/zcode-plus.mjs && node --check plugin/extension.mjs"
+    "check": "node --check src/cli.mjs && node --check src/selection.mjs && node --check src/runtime.mjs && node --check src/core.mjs && node --check src/activity.mjs && node --check src/toolbar.mjs && node --check src/lock.mjs && node --check src/launcher.mjs && node --check src/platform.mjs && node --check src/mcp-server.mjs && node --check bin/zcode-plus.mjs && node --check plugin/extension.mjs"
   },
   "keywords": [
     "zcode",
