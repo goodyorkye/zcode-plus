@@ -1,53 +1,67 @@
 # zcode-plus
 
-从 ZCode 外部创建一个**归属原项目、默认沿用项目审批模式**的新会话，
-并发出第一条消息。也可指定模型、思考强度与审批模式。同时它也是 ZCode 的启动器：只运行 `zcode-plus`，它会自动装好本地
-marketplace、插件和 MCP 配置，带调试端口启动 ZCode，并在 ZCode 退出后跟着退出。
+**让当前 ZCode 会话自动创建新会话，指定审批模式，直接把任务交给它执行。**
 
 [English](README.en.md) · [安全说明](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [架构](docs/architecture.md)
 
-## 侧栏活动提示
+在 ZCode 里，让 Agent 另开会话干活，常常卡在审批这一步。受官方会话创建方式的限制，新会话可能要等你手动批准才能继续。一次分出去几个任务，就得挨个切回去确认。
+
+用 zcode-plus，你可以直接在当前会话里说：
+
+> 在当前项目里新开一个会话，用自主模式修复登录失败的问题并补上回归测试。我们在这里继续讨论下一版需求。
+
+当前 Agent 通过 MCP 创建新会话，**先设置审批模式，再自动发送任务**。不指定模式时，ZCode 优先恢复已有草稿的设置，否则通常沿用项目最近使用的模式。需要原生授权的操作仍由你确认。
+
+另外，zcode-plus 还解决了两个日常问题：
+
+- **回复结束了，哪些会话还在跑？** 只要 ZCode 仍报告有后台任务或子 Agent 在运行，侧栏会话标题旁就会显示旋转的蓝圈。
+- **当前会话用了多少 Token？** 顶栏直接显示累计消耗，包含各级子 Agent。鼠标悬停即可查看明细。
+
+## 快速开始
+
+先退出 ZCode，再用 Node.js 22.5+ 和 npm 运行以下命令（推荐 Node.js 24）。
+
+```bash
+npx zcode-plus@latest
+```
+
+zcode-plus 会自动安装本地插件、配置 MCP，并开启调试端口启动 ZCode。**保持终端打开**，看到顶栏的 **ZCode+** 标识就说明界面增强已加载。打开会话后即可查看 Token 用量。
+
+已在 macOS 上验证 ZCode Desktop 4.2.1 的基础流程。Windows 和 Linux 仍为实验性支持。
+
+### 检查、升级与卸载
+
+- **检查状态** — 另开终端运行 `npx zcode-plus doctor`。
+- **升级** — 退出 ZCode，重新运行 `npx zcode-plus@latest`。如果镜像尚未同步，可用 `npx --registry=https://registry.npmjs.org zcode-plus@latest`。
+- **全局安装** — 运行 `npm install -g zcode-plus`，之后用 `zcode-plus` 启动。
+- **卸载** — 退出 ZCode，运行 `npx zcode-plus uninstall`。全局安装用户再运行 `npm uninstall -g zcode-plus`。
+
+npm 版将插件和 MCP 运行文件保存在 `~/.zcode/zcode-plus/runtime`（随 `ZCODE_STORAGE_DIR` 变化）。首次启动会接管可识别的旧源码注册。
+
+## 界面提示与统计口径
+
+### 侧栏活动提示
 
 主轮次结束后，如果 ZCode 仍报告后台任务或子 Agent 运行，标题左侧会显示蓝色旋转细圈。原生加载图标优先，未读点保留。提示依赖 ZCode 的会话活动状态，无法追踪脱离 ZCode 管理的系统进程。
 
-## 顶栏
+### 顶栏
 
-左上角 **ZCode+** 表示界面注入已连接。绿点表示插件 Bridge 正常，黄点表示等待连接。悬浮可查看版本。
+顶栏的 **ZCode+** 表示界面注入已连接。绿点表示插件 Bridge 正常，黄点表示等待连接。悬浮可查看版本。
 
 右上角 **Token** 在打开会话后显示累计用量，约每 5 秒刷新。悬浮可查看主会话、所有层级子 Agent、输入、输出、缓存、推理和最近一次请求。最近一次请求可能来自子 Agent。统计按有用量记录的模型请求汇总，优先使用渠道总数，缺失时采用 ZCode 计算值。缓存和推理单列，不能再加入总数。分叉和侧聊不计入。累计值不代表上下文占用或费用。
 
 新建任务页或无法确定当前会话时隐藏用量徽标。数据来自本机只读的 `~/.zcode/cli/db/db.sqlite`。顶栏依赖桌面 UI 结构，版本变化时可能不可用。
 
-## Features
+## 从源码运行
 
-- **一条命令启动**：`zcode-plus` → 自动准备 → 启动 ZCode → 跟随退出
-- **跨平台**：macOS 已验证基础流程，Windows 和 Linux 为实验性支持
-- **从进程反查 ZCode 路径**：优先用正在运行的 ZCode 进程定位可执行文件，不依赖固定安装目录
-- **官方 Extension API**：用 `ctx.workbench.startDraft` 预填草稿，不绕过宿主权限
-- **给 Agent 用的 MCP 工具**：`zcode_create_session` / `zcode_session_status`
-- **单实例控制**：unix socket / Windows 命名管道，连接探活，能识别并清理 stale socket
-- **零运行时依赖**：只用 Node 内置模块（`node:sqlite`、`fetch`、`WebSocket` 等）
-
-## Requirements
+### 环境要求
 
 - macOS 13+ 或 Windows 10/11（ZCode 支持的系统）
 - ZCode Desktop **4.2.1**（Extension API 1.4.0）
 - macOS 和 Windows 包装脚本可使用 ZCode 自带的 Electron。Linux 或未找到内置运行时时需要系统 Node.js
   - 如果你用 `node bin/zcode-plus.mjs` 直接跑，需要 Node.js ≥ 22.5
 
-## Quick start
-
-退出 ZCode，使用 Node.js 22.5+ 和 npm 启动（推荐 Node 24）：
-
-```bash
-npx zcode-plus@latest
-```
-
-保留启动终端，另开终端运行 `npx zcode-plus doctor`。也可以运行 `npm install -g zcode-plus` 后使用 `zcode-plus`。升级时先退出 ZCode，再运行 `npx zcode-plus@latest`。镜像未同步时可加 `npx --registry=https://registry.npmjs.org zcode-plus@latest`。
-
-npm 版将插件和 MCP 运行文件保存在 `~/.zcode/zcode-plus/runtime`（随 `ZCODE_STORAGE_DIR` 变化）。首次启动会接管可识别的旧源码注册。卸载时先退出 ZCode，运行 `npx zcode-plus uninstall`，全局安装用户再运行 `npm uninstall -g zcode-plus`。
-
-### 从源码运行
+### 启动与试用
 
 ```bash
 git clone https://github.com/goodyorkye/zcode-plus.git
