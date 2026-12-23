@@ -7,6 +7,7 @@
 //   zcode-plus mcp                 以 stdio MCP server 方式运行（同 mcp-server.mjs）
 import { parseArgs } from 'node:util';
 import path from 'node:path';
+import { fork } from 'node:child_process';
 import {
   VERSION, uninstall,
   createSession,
@@ -25,7 +26,48 @@ function print(obj) {
   process.stdout.write(JSON.stringify(obj, null, 2) + '\n');
 }
 
+// Keep IPC only until startup succeeds or fails. No terminal handles survive.
+function startBackground() {
+  return new Promise((resolve, reject) => {
+    const worker = fork(new URL(import.meta.url), ['--launcher-worker'], {
+      detached: true, windowsHide: true, execArgv: [],
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    worker.once('error', reject);
+    worker.once('exit', (code, signal) => reject(new Error(
+      '后台启动进程提前退出: ' + (signal ?? code))));
+    worker.on('message', ({ log, error, ready }) => {
+      if (log) console.log(log);
+      if (error !== undefined) reject(new Error(error));
+      if (ready) {
+        worker.unref();
+        resolve();
+      }
+    });
+  });
+}
+
+async function runWorker() {
+  function report(message) {
+    if (process.connected) process.send(message, () => {});
+  }
+  function finish(message) {
+    report(message);
+    if (process.connected) process.disconnect();
+  }
+  try {
+    await launch(() => finish({ ready: true, log: '[zcode-plus] running in background (pid ' + process.pid + ')' }),
+      log => report({ log }));
+    // A duplicate launch returns without starting the monitor.
+    if (process.connected) finish({ ready: true });
+  } catch (error) {
+    finish({ error: String(error.message || error) });
+    process.exitCode = 1;
+  }
+}
+
 async function main() {
+  if (cmd === '--launcher-worker' && process.send) return runWorker();
   if (cmd === '--version') return console.log(VERSION);
   if (cmd === 'uninstall') {
     const { values } = parseArgs({ args: rest, options: { 'dry-run': { type: 'boolean' } } });
@@ -43,7 +85,7 @@ async function main() {
     process.stdout.write([
       'zcode-plus <command>',
       '',
-      '  (no command) / start              准备插件与 MCP，启动 ZCode（带调试端口），等到 ZCode 退出才退出',
+      '  (no command) / start              启动 ZCode 后转入后台，随 ZCode 退出（--foreground 前台运行）',
       '  install                          安装/启用 zcode-plus 本地插件',
       '  status                           查看安装、bridge 和 CDP 状态',
       '  create --workspace <path> --prompt <text> [--no-send]',
@@ -64,7 +106,9 @@ async function main() {
     return;
   }
 
-  if (!cmd || cmd === 'start') {
+  if (!cmd || cmd === 'start' || cmd === '--foreground') {
+    const { values } = parseArgs({ args: rest, options: { foreground: { type: 'boolean' } } });
+    if (cmd !== '--foreground' && !values.foreground) return startBackground();
     const code = await launch();
     if (code) process.exitCode = code;
     return;

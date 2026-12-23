@@ -1,29 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import net from 'node:net';
+import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
 import { acquireSingleInstance, releaseLock, lockSocketPath } from '../src/launcher.mjs';
 
 const skip = process.platform === 'win32' ? 'unix socket behavior is POSIX-only' : false;
 
-test('acquire/release: a second acquire is refused, release frees it', { skip }, async (t) => {
+test('acquire/release: a second acquire is refused, release frees it', async (t) => {
   const prev = process.env.ZCODE_PLUS_SOCKET;
-  const sock = path.join(os.tmpdir(), `zcode-plus-test-${process.pid}-${Date.now()}.sock`);
+  const sock = process.platform === 'win32' ? String.raw`\\.\pipe\zcode-plus-test-${process.pid}`
+    : path.join(os.tmpdir(), `zcode-plus-test-${process.pid}-${Date.now()}.sock`);
   process.env.ZCODE_PLUS_SOCKET = sock;
   t.after(() => {
     if (prev === undefined) delete process.env.ZCODE_PLUS_SOCKET; else process.env.ZCODE_PLUS_SOCKET = prev;
-    try { fs.unlinkSync(sock); } catch {}
+    if (!skip) try { fs.unlinkSync(sock); } catch {}
   });
 
   assert.equal(lockSocketPath(), sock);
   const a = await acquireSingleInstance();
   assert.equal(a.ok, true);
+  t.after(() => { if (a.server.listening) a.server.close(); });
+  const probe = new EventEmitter();
+  probe.destroy = () => { probe.destroyed = true; };
+  probe.end = () => queueMicrotask(() => probe.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })));
+  a.server.emit('connection', probe);
+  await Promise.resolve();
+  assert.equal(probe.destroyed, true);
   const b = await acquireSingleInstance();
   assert.equal(b.ok, false);
   await releaseLock(a);
-  assert.equal(fs.existsSync(sock), false);
+  if (!skip) assert.equal(fs.existsSync(sock), false);
   const c = await acquireSingleInstance();
   assert.equal(c.ok, true);
   await releaseLock(c);

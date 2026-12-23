@@ -66,10 +66,10 @@ async function monitorCdpUntilGone(port) {
   }
 }
 
-export async function launch() {
+export async function launch(onReady = () => {}, log = console.log) {
   const lock = await acquireSingleInstance();
   if (!lock.ok) {
-    console.log(`[zcode-plus] already running${lock.pid ? ` (pid ${lock.pid})` : ''}; this invocation exits.`);
+    log(`[zcode-plus] already running${lock.pid ? ` (pid ${lock.pid})` : ''}; this invocation exits.`);
     return 0;
   }
   let stopToolbar;
@@ -82,12 +82,12 @@ export async function launch() {
       appExe = resolveZcodePaths().appExe;
     }
 
-    const prep = prepareAll((s) => console.log(s));
-    console.log(`[zcode-plus] prepared${prep.changed.length ? ' (' + prep.changed.join(', ') + ' updated)' : ' (nothing to update)'}`);
+    const prep = prepareAll(log);
+    log(`[zcode-plus] prepared${prep.changed.length ? ' (' + prep.changed.join(', ') + ' updated)' : ' (nothing to update)'}`);
 
     let child = null;
     if (cdpUp) {
-      console.log(`[zcode-plus] reusing the ZCode already running on CDP ${port}`);
+      log(`[zcode-plus] reusing the ZCode already running on CDP ${port}`);
     } else {
       const env = { ...process.env };
       delete env.ELECTRON_RUN_AS_NODE;
@@ -111,16 +111,17 @@ export async function launch() {
         try { child.kill('SIGTERM'); } catch {}
         throw new Error(`ZCode did not open CDP port ${port} after starting it`);
       }
-      console.log(`[zcode-plus] started ZCode (pid ${child.pid}) with --remote-debugging-port=${port}`);
+      log(`[zcode-plus] started ZCode (pid ${child.pid}) with --remote-debugging-port=${port}`);
     }
 
     stopToolbar = startToolbar();
-    if (child) {
+    onReady();
+    if (child && child.exitCode === null && child.signalCode === null) {
       await new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
-    } else {
+    } else if (!child) {
       await monitorCdpUntilGone(port);
     }
-    console.log('[zcode-plus] ZCode exited; zcode-plus exits too.');
+    log('[zcode-plus] ZCode exited; zcode-plus exits too.');
     return 0;
   } finally {
     stopToolbar?.();

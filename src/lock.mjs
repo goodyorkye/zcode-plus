@@ -67,11 +67,16 @@ export async function acquireSingleInstance(sock = lockSocketPath()) {
       fs.unlinkSync(sock);
     }
     const server = net.createServer((conn) => {
-      try { conn.end(JSON.stringify({ pid: process.pid, tool: 'zcode-plus' }) + '\n'); } catch {}
+      // A probe can disconnect before the asynchronous PID write completes.
+      conn.on('error', () => conn.destroy());
+      conn.end(JSON.stringify({ pid: process.pid, tool: 'zcode-plus' }) + '\n');
     });
     try {
       await listenServer(server, sock);
-      try { fs.chmodSync(sock, 0o600); } catch {}
+      // Opening a Windows pipe for chmod can itself create a short-lived client.
+      if (process.platform !== 'win32') {
+        try { fs.chmodSync(sock, 0o600); } catch {}
+      }
       return { ok: true, server, socket: sock };
     } catch (e) {
       try { server.close(); } catch {}

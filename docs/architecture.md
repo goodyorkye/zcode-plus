@@ -2,6 +2,10 @@
 
 ## Flow
 
+The CLI starts a detached launcher and reports startup errors over IPC. Once
+CDP is ready, the CLI returns and the launcher monitors ZCode independently.
+Use `start --foreground` to run the launcher in the terminal.
+
 ```
 zcode-plus (launcher)                       ZCode Desktop
    ├─ single-instance lock                     ├─ Extension Host

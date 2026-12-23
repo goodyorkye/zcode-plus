@@ -25,13 +25,13 @@
 npx zcode-plus@latest
 ```
 
-zcode-plus 会自动安装本地插件、配置 MCP，并开启调试端口启动 ZCode。**保持终端打开**，看到顶栏的 **ZCode+** 标识就说明界面增强已加载。打开会话后即可查看 Token 用量。
+zcode-plus 会自动安装本地插件、配置 MCP，并开启调试端口启动 ZCode。**启动成功后即可关闭终端**，zcode-plus 会在后台运行，随 ZCode 退出。看到顶栏的 **ZCode+** 标识就说明界面增强已加载。打开会话后即可查看 Token 用量。
 
 已在 macOS 上验证 ZCode Desktop 4.2.1 的基础流程。Windows 和 Linux 仍为实验性支持。
 
 ### 检查、升级与卸载
 
-- **检查状态** — 另开终端运行 `npx zcode-plus doctor`。
+- **检查状态** — 运行 `npx zcode-plus doctor`。
 - **升级** — 退出 ZCode，重新运行 `npx zcode-plus@latest`。如果镜像尚未同步，可用 `npx --registry=https://registry.npmjs.org zcode-plus@latest`。
 - **全局安装** — 运行 `npm install -g zcode-plus`，之后用 `zcode-plus` 启动。
 - **卸载** — 退出 ZCode，运行 `npx zcode-plus uninstall`。全局安装用户再运行 `npm uninstall -g zcode-plus`。
@@ -71,7 +71,7 @@ cd zcode-plus
 # Windows PowerShell 请改用 .\bin\zcode-plus.cmd
 ```
 
-保留启动终端。在另一个终端进入同一目录，先试一条草稿。去掉 `--no-send` 即自动发送。下文将 `./bin/zcode-plus` 简写为 `zcode-plus`。
+启动成功后，在同一终端试一条草稿。去掉 `--no-send` 即自动发送。下文将 `./bin/zcode-plus` 简写为 `zcode-plus`。
 
 ```bash
 ./bin/zcode-plus create --workspace "$PWD" --prompt "介绍这个项目" --no-send
@@ -92,8 +92,9 @@ cd zcode-plus
 ## CLI
 
 ```bash
-zcode-plus                          # 同 start：准备 + 启动 + 跟随退出
+zcode-plus                          # 同 start：启动后自动转入后台
 zcode-plus start
+zcode-plus start --foreground       # 前台运行，便于排查问题
 zcode-plus --version
 zcode-plus doctor                   # 查看插件、Bridge 和 CDP 连通性
 zcode-plus uninstall --dry-run      # 预览移除内容

@@ -1,6 +1,6 @@
 {
   "name": "zcode-plus",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Lets an external program prefill a ZCode task draft via ctx.workbench.startDraft.",
   "extension": {
     "engines": { "zcode": "^1.4.0" },
