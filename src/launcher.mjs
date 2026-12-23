@@ -5,6 +5,7 @@
 //   4. stay alive until ZCode exits; then exit too
 import { acquireSingleInstance, releaseLock } from './lock.mjs';
 export * from './lock.mjs';
+import { startToolbar } from './toolbar.mjs';
 import { spawn } from 'node:child_process';
 import {
   cdpPort,
@@ -71,6 +72,7 @@ export async function launch() {
     console.log(`[zcode-plus] already running${lock.pid ? ` (pid ${lock.pid})` : ''}; this invocation exits.`);
     return 0;
   }
+  let stopToolbar;
   try {
     const port = cdpPort();
     const cdpUp = await cdpAlive(port);
@@ -112,6 +114,7 @@ export async function launch() {
       console.log(`[zcode-plus] started ZCode (pid ${child.pid}) with --remote-debugging-port=${port}`);
     }
 
+    stopToolbar = startToolbar();
     if (child) {
       await new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
     } else {
@@ -120,6 +123,7 @@ export async function launch() {
     console.log('[zcode-plus] ZCode exited; zcode-plus exits too.');
     return 0;
   } finally {
+    stopToolbar?.();
     await releaseLock(lock);
   }
 }

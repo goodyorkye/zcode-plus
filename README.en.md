@@ -33,12 +33,28 @@ locates the matching editor via CDP and clicks Send. Session IDs are inferred
 from the task index. If you see `send_unconfirmed`, check ZCode before retrying.
 Use one ZCode window when the target is ambiguous.
 
+## Sidebar activity
+
+A blue ring marks background work after a turn ends. It preserves unread dots and yields to the native spinner. Only work reported by ZCode is tracked.
+
+## Toolbar
+
+Hover over **ZCode+** to check the injected UI version and extension bridge (green when connected). The token counter refreshes about every five seconds and includes nested subagents, excluding forks and side chats. Hover for the breakdown and latest recorded request across the tree. Cache and reasoning details are not added twice. Totals come from the local read-only usage database and do not represent context occupancy or cost. The counter is hidden for drafts.
+
 ## MCP and removal
 
 Startup registers the local marketplace, user extension and MCP server.
-New sessions can call `zcode_create_session({workspacePath, prompt, send})`
+New sessions can call `zcode_create_session({workspacePath, prompt, send, model, reasoningLevel, mode})`
 and `zcode_session_status()`. Sending defaults to true. Use `mcp-config` to
 print the server entry for another client.
+
+Optional CLI flags are `--model [providerId/]modelId`, `--reasoning-level low`
+(use an available level) and `--mode build|guarded|yolo`. Without overrides,
+ZCode restores the draft or uses recent project settings. Changing models can
+reset the reasoning level. Specify both to pin it. Native confirmations remain
+in place, including for full access. The returned `draftSelection` records the
+pre-send configuration. Sending may update recent project settings. If setup
+fails, inspect the partially configured draft before retrying.
 
 Before moving or deleting the checkout, quit ZCode and run
 `./bin/zcode-plus uninstall --dry-run`, then `./bin/zcode-plus uninstall`.

@@ -1,3 +1,4 @@
+import { selectionOptions, configureDraft, draftState, propsOf, checkSelection } from './selection.mjs';
 // Core helpers for zcode-plus.
 // Node >= 22 (global WebSocket is used for CDP).
 import { execFileSync } from 'node:child_process';
@@ -306,13 +307,22 @@ export function inspectComposer(prompt, send) {
   return 'waiting';
 }
 
-async function submitDraft(page, prompt, send) {
-  const expr = '(' + inspectComposer.toString() + ')(' + JSON.stringify(prompt) + ',' + !!send + ')';
+export function submissionExpression(prompt, send, expected) {
+  const submit = '(' + inspectComposer.toString() + ')(' + JSON.stringify(prompt) + ',' + !!send + ')';
+  if (!expected) return submit;
+  // Validate the committed configuration and click in a single renderer turn.
+  return `(${checkSelection})((${draftState})(${JSON.stringify(prompt)},${propsOf}),${JSON.stringify(expected)})
+    ? ${submit} : "changed"`;
+}
+
+async function submitDraft(page, prompt, send, expected) {
+  const expr = submissionExpression(prompt, send, expected);
   const until = Date.now() + 20000;
   let seen = false;
   while (Date.now() < until) {
     const state = await cdpEvaluate(page.webSocketDebuggerUrl, expr);
     if (state === 'clicked' || state === 'draft') return true;
+    if (state === 'changed') return false;
     if (state === 'waiting') seen = true;
     else if (seen) break;
     await sleep(300);
@@ -351,9 +361,8 @@ export function parseCsv(text) {
 let nodeSqliteModule;
 let nodeSqliteTried = false;
 
-async function sqliteRead(sql) {
-  const db = path.join(dataRoot(), 'v2', 'tasks-index.sqlite');
-  if (!existsSync(db)) throw new Error('找不到 tasks-index.sqlite: ' + db);
+export async function sqliteRead(sql, db = path.join(dataRoot(), 'v2', 'tasks-index.sqlite')) {
+  if (!existsSync(db)) throw new Error('找不到数据库: ' + db);
   if (!nodeSqliteTried) {
     nodeSqliteTried = true;
     try { nodeSqliteModule = await import('node:sqlite'); } catch { nodeSqliteModule = null; }
@@ -375,13 +384,13 @@ async function sqliteRead(sql) {
       timeout: 15000,
     });
   } catch (e) {
-    throw new Error('读取 tasks-index 失败: ' + String(e.message || e));
+    throw new Error('读取 SQLite 失败: ' + String(e.message || e));
   }
   if (!out.trim()) return [];
   return parseCsv(out);
 }
 
-function sqlString(s) {
+export function sqlString(s) {
   return "'" + String(s).replace(/'/g, "''") + "'";
 }
 
@@ -464,6 +473,7 @@ async function createLocked(opts) {
     bridgeTimeoutMs = 20000,
     sessionTimeoutMs = 30000,
   } = opts;
+  const options = selectionOptions(opts);
   if (!workspacePath) throw new Error('缺少 workspacePath');
   if (!prompt || !String(prompt).trim()) throw new Error('缺少 prompt');
   if (!existsSync(workspacePath)) throw new Error('workspacePath 不存在: ' + workspacePath);
@@ -487,20 +497,27 @@ async function createLocked(opts) {
   const previous = send ? await sqliteRead('select task_id, updated_at from tasks where deleted=0 and workspace_path=' + sqlString(workspacePath) + ' order by updated_at desc limit 100') : [];
   const since = Date.now();
   await callBridge(bridge, { text: prompt, workspace: { workspacePath } });
-  const unknown = { ok: false, stage: 'send_unconfirmed', sent: null, retrySafe: false,
+  const expected = options ? await configureDraft(
+    expr => cdpEvaluate(page.webSocketDebuggerUrl, expr), prompt, path.resolve(workspacePath), options
+  ) : null;
+  const details = expected ? { draftSelection: {
+    providerId: expected.provider, model: expected.model, reasoningLevel: expected.reasoningLevel, mode: expected.mode,
+  }} : {};
+  const unknown = { ...details, ok: false, stage: 'send_unconfirmed', sent: null, retrySafe: false,
     error: '发送结果未确认，请先检查 ZCode，避免重复发送' };
   let confirmed;
-  try { confirmed = await submitDraft(page, prompt, send); }
+  try { confirmed = await submitDraft(page, prompt, send, expected); }
   catch (e) {
     if (send) return unknown;
     throw e;
   }
-  if (!confirmed) throw new Error('无法确认草稿或发送按钮，未点击发送');
-  if (!send) return { ok: true, stage: 'draft', sent: false, workspacePath, installed };
+  if (!confirmed) throw new Error('无法确认草稿、配置或发送按钮，未点击发送');
+  if (!send) return { ok: true, stage: 'draft', sent: false, workspacePath, installed, ...details };
   const row = await waitForNewSession(workspacePath, prompt, since, sessionTimeoutMs, previous);
   if (!row) return unknown;
   return {
     ok: true,
+    ...details,
     stage: 'sent',
     sent: true,
     sessionId: row.task_id,

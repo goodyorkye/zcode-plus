@@ -1,10 +1,22 @@
 # zcode-plus
 
-从 ZCode 外部创建一个**归属原项目、继承项目审批模式（如自主模式 guarded）**的新会话，
-并发出第一条消息。同时它也是 ZCode 的启动器：只运行 `zcode-plus`，它会自动装好本地
+从 ZCode 外部创建一个**归属原项目、默认沿用项目审批模式**的新会话，
+并发出第一条消息。也可指定模型、思考强度与审批模式。同时它也是 ZCode 的启动器：只运行 `zcode-plus`，它会自动装好本地
 marketplace、插件和 MCP 配置，带调试端口启动 ZCode，并在 ZCode 退出后跟着退出。
 
 [English](README.en.md) · [安全说明](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [架构](docs/architecture.md)
+
+## 侧栏活动提示
+
+主轮次结束后，如果 ZCode 仍报告后台任务或子 Agent 运行，标题左侧会显示蓝色旋转细圈。原生加载图标优先，未读点保留。提示依赖 ZCode 的会话活动状态，无法追踪脱离 ZCode 管理的系统进程。
+
+## 顶栏
+
+左上角 **ZCode+** 表示界面注入已连接。绿点表示插件 Bridge 正常，黄点表示等待连接。悬浮可查看版本。
+
+右上角 **Token** 在打开会话后显示累计用量，约每 5 秒刷新。悬浮可查看主会话、所有层级子 Agent、输入、输出、缓存、推理和最近一次请求。最近一次请求可能来自子 Agent。统计按有用量记录的模型请求汇总，优先使用渠道总数，缺失时采用 ZCode 计算值。缓存和推理单列，不能再加入总数。分叉和侧聊不计入。累计值不代表上下文占用或费用。
+
+新建任务页或无法确定当前会话时隐藏用量徽标。数据来自本机只读的 `~/.zcode/cli/db/db.sqlite`。顶栏依赖桌面 UI 结构，版本变化时可能不可用。
 
 ## Features
 
@@ -88,13 +100,39 @@ zcode-plus mcp                      # 作为 stdio MCP server 运行
 
 `zcode-plus` 启动时会把 MCP server 写进配置。新开的 ZCode 会话里 Agent 可以看到：
 
-- `zcode_create_session({ workspacePath?, prompt, send? })` → `{ sessionId, … }`
+- `zcode_create_session({ workspacePath?, prompt, send?, model?, reasoningLevel?, mode? })` → `{ sessionId, … }`
 - `zcode_session_status()`
 
 也可以在 `AGENTS.md` 或 skill 里写一句：
 
 > 需要自动新建 ZCode 会话时，调用 MCP 工具 `zcode_create_session`（或
 > `zcode-plus create --workspace … --prompt …`），不要用内置 `CreateSession`。
+
+## 指定模型、思考强度和审批模式
+
+三项都可省略。未指定时优先恢复已有草稿，否则通常沿用目标项目最近的配置。切换模型时 ZCode 可能自动重设思考强度，需固定档位时请同时指定。正式发送可能改变项目的最近使用记录。
+
+```bash
+./bin/zcode-plus create --workspace "$PWD" --prompt "检查测试覆盖率" \
+  --model openai/gpt-6.2-astra --reasoning-level low --mode build --no-send
+```
+
+MCP 工具 `zcode_create_session` 的等价参数示例（省略目录时使用 MCP 进程的工作目录）：
+
+```json
+{
+  "prompt": "检查测试覆盖率",
+  "model": "openai/gpt-6.2-astra",
+  "reasoningLevel": "low",
+  "mode": "build",
+  "send": false
+}
+```
+
+- `model` 可以写模型 ID，同名时用 `providerId/modelId`。示例需要替换为本机已配置的模型。
+- `reasoningLevel` 按模型可用档位填写，例如 `low`、`medium`、`high`。
+- `mode` 支持 `build`（变更前确认）、`guarded`（自主模式）、`yolo`（完全访问）。工具不会替你点击原生授权确认。
+- 指定任一选项后，`draftSelection` 返回草稿回读值。失败时草稿可能保留部分变更，请检查后再试。去掉 `--no-send` 或将 `send` 设为 true 即提交。
 
 ## How ZCode is located
 
@@ -155,7 +193,7 @@ npm run check      # syntax check
 
 - 仅测试过 ZCode 4.2.1 / macOS；Windows 路径、命名管道、`.cmd` 入口已写但未实机验证
 - 「发送」点的是页面 `button[aria-label="发送"]`（兼容 `Send`），UI 改版可能失效
-- 新会话的审批模式 = 项目当前审批模式，不能在这里显式指定
+- 指定草稿选项依赖 ZCode 4.2.1 的界面结构。选项不可用或需要原生确认时会停止发送。
 - 不自动升级已安装的插件代码；不自动以调试端口重启已有 ZCode
 
 ## English summary

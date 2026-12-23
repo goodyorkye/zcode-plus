@@ -47,6 +47,7 @@ async function main() {
       '  install                          安装/启用 zcode-plus 本地插件',
       '  status                           查看安装、bridge 和 CDP 状态',
       '  create --workspace <path> --prompt <text> [--no-send]',
+      '         [--model [providerId/]modelId] [--reasoning-level <level>] [--mode build|guarded|yolo]',
       '                                   新建草稿并发送（默认），返回 sessionId',
       '  mcp                              作为 stdio MCP server 运行',
       '  doctor / --version               检查运行状态 / 显示版本',
@@ -86,6 +87,9 @@ async function main() {
       options: {
         workspace: { type: 'string', short: 'w' },
         prompt: { type: 'string', short: 'p' },
+        model: { type: 'string' },
+        'reasoning-level': { type: 'string' },
+        mode: { type: 'string' },
         'no-send': { type: 'boolean' },
         'no-install': { type: 'boolean' },
         'json': { type: 'boolean' },
@@ -99,6 +103,9 @@ async function main() {
     const r = await createSession({
       workspacePath,
       prompt,
+      model: values.model,
+      reasoningLevel: values['reasoning-level'],
+      mode: values.mode,
       send: !values['no-send'],
       installIfMissing: !values['no-install'],
     });

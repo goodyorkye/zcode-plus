@@ -32,6 +32,12 @@ test('MCP server answers initialize and tools/list', async () => {
     const listP = waitFor(2);
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) + '\n');
     const list = await listP;
+    const create = list.result.tools.find(t => t.name === 'zcode_create_session');
+    assert.deepEqual(create.inputSchema.required, ['prompt']);
+    const props = create.inputSchema.properties;
+    assert.equal(props.model.type, 'string');
+    assert.equal(props.reasoningLevel.type, 'string');
+    assert.deepEqual(props.mode.enum, ['build','guarded','yolo']);
     const names = list.result.tools.map((t) => t.name).sort();
     assert.deepEqual(names, ['zcode_create_session', 'zcode_session_status']);
   } finally {

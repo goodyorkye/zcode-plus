@@ -2,19 +2,22 @@
 // Minimal stdio MCP server (newline-delimited JSON-RPC) exposing
 // zcode_create_session — so a ZCode agent can call this bridge like any other MCP tool.
 import readline from 'node:readline';
-import { createSession, status } from './core.mjs';
+import { createSession, status, VERSION } from './core.mjs';
 
-import { VERSION } from "./core.mjs";
+import { modes } from './selection.mjs';
 
 const TOOLS = [
   {
     name: 'zcode_create_session',
-    description: '在 ZCode 桌面中新建一个会话（继承当前项目的审批模式）并发送首条消息。返回 sessionId。',
+    description: '在 ZCode 桌面的目标项目中新建会话。ZCode 优先恢复已有草稿配置，否则通常沿用该项目最近使用的审批模式、模型和思考强度。配置缺失或失效时由 ZCode 选择可用的默认值。可选 model、reasoningLevel、mode 覆盖草稿配置；切换模型可能重置思考档位。返回的 draftSelection 为发送前回读值。正式发送可能更新项目最近配置。默认发送首条消息，确认成功后返回 sessionId；send=false 仅创建草稿。',
     inputSchema: {
       type: 'object',
       properties: {
         workspacePath: { type: 'string', description: '项目工作目录的绝对路径；省略时用当前进程 cwd。' },
         prompt: { type: 'string', description: '发给新会话的第一条任务内容。' },
+        model: { type: 'string', description: '模型 ID 或 providerId/modelId，同名时指定供应商。' },
+        reasoningLevel: { type: 'string', description: '模型支持的思考强度，如 low、medium、high、xhigh、max。' },
+        mode: { type: 'string', enum: modes, description: 'build 变更前确认，guarded 自主模式，yolo 完全访问。保留 ZCode 原生确认。' },
         send: { type: 'boolean', description: '默认 true；false 只生成草稿不点发送。' },
       },
       required: ['prompt'],
@@ -71,6 +74,9 @@ async function handleLine(line) {
         const r = await createSession({
           workspacePath: args.workspacePath || process.cwd(),
           prompt: args.prompt,
+          model: args.model,
+          reasoningLevel: args.reasoningLevel,
+          mode: args.mode,
           send: args.send !== false,
         });
         sendResult(id, toolResult(r, !r.ok));
