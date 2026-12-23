@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const marker = '.zcode-plus-runtime';
-const files = ['package.json', 'marketplace.json', 'plugin', 'src'];
+const files = ['package.json', 'marketplace.json', 'plugin/.zcode-plugin/plugin.json',
+  'plugin/extension.mjs', ...fs.readdirSync(new URL('.', import.meta.url))
+    .filter(file => file.endsWith('.mjs')).map(file => 'src/' + file)];
 
 export function managedRoot(source, data) {
   return path.basename(path.dirname(source)) === 'node_modules'
@@ -12,7 +14,7 @@ export function managedRoot(source, data) {
 export function isInstallation(root) {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    return pkg.name === 'zcode-plus' && pkg.bin?.['zcode-plus'] === 'bin/zcode-plus.mjs'
+    return pkg.name === 'zcode-plus' && pkg.bin?.['zcode-plus']?.replaceAll('\\','/') === 'bin/zcode-plus.mjs'
       && fs.existsSync(path.join(root, 'src', 'mcp-server.mjs'));
   } catch { return false; }
 }
@@ -46,7 +48,12 @@ export function prepareRuntime(source, root, version) {
   }
   const tmp = fs.mkdtempSync(path.join(parent,'stage-'));
   try {
-    for (const file of files) fs.cpSync(path.join(source,file),path.join(tmp,file),{recursive:true});
+    for (const file of files) {
+      const dest = path.join(tmp,file);
+      fs.mkdirSync(path.dirname(dest),{recursive:true});
+      fs.copyFileSync(path.join(source,file),dest);
+    }
+    if (!isInstallation(tmp)) throw new Error('Incomplete staged runtime');
     fs.writeFileSync(path.join(tmp,marker),'zcode-plus\n');
     if (exists) fs.renameSync(root,backup);
     try { fs.renameSync(tmp,root); }

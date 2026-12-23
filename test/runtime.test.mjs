@@ -17,6 +17,8 @@ test('runtime survives cache changes, supports upgrade and removes only owned fi
   assert.ok(canMigrate(prev));
   assert.ok(!canMigrate({type:'stdio',args:[path.join(dir,'unknown.mjs')]}));
   prepareRuntime(ROOT,root,VERSION);
+  assert.ok(fs.existsSync(path.join(root,'src','mcp-server.mjs')));
+  assert.equal(fs.readFileSync(path.join(root,'.zcode-plus-runtime'),'utf8'),'zcode-plus\n');
   const file = path.join(root,'package.json');
   fs.writeFileSync(file,JSON.stringify({...JSON.parse(fs.readFileSync(file)),version:'0.1.0'}));
   prepareRuntime(ROOT,root,VERSION);
