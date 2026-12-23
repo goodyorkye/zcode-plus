@@ -1,0 +1,12 @@
+{
+  "name": "zcode-plus-local",
+  "description": "Local marketplace for the zcode-plus extension",
+  "plugins": [
+    {
+      "name": "zcode-plus",
+      "source": "./plugin",
+      "version": "0.2.0",
+      "description": "Lets an external program prefill a ZCode task draft via ctx.workbench.startDraft."
+    }
+  ]
+}

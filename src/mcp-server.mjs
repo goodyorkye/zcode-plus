@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// Minimal stdio MCP server (newline-delimited JSON-RPC) exposing
+// zcode_create_session — so a ZCode agent can call this bridge like any other MCP tool.
+import readline from 'node:readline';
+import { createSession, status } from './core.mjs';
+
+import { VERSION } from "./core.mjs";
+
+const TOOLS = [
+  {
+    name: 'zcode_create_session',
+    description: '在 ZCode 桌面中新建一个会话（继承当前项目的审批模式）并发送首条消息。返回 sessionId。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspacePath: { type: 'string', description: '项目工作目录的绝对路径；省略时用当前进程 cwd。' },
+        prompt: { type: 'string', description: '发给新会话的第一条任务内容。' },
+        send: { type: 'boolean', description: '默认 true；false 只生成草稿不点发送。' },
+      },
+      required: ['prompt'],
+    },
+  },
+  {
+    name: 'zcode_session_status',
+    description: '检查 zcode-plus 插件、bridge 文件和 CDP 调试端口的状态。',
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
+
+function send(msg) {
+  process.stdout.write(JSON.stringify(msg) + '\n');
+}
+
+function sendResult(id, result) {
+  send({ jsonrpc: '2.0', id, result });
+}
+
+function sendError(id, code, message) {
+  send({ jsonrpc: '2.0', id, error: { code, message } });
+}
+
+function toolResult(r, isError = false) {
+  const text = typeof r === 'string' ? r : JSON.stringify(r);
+  const result = { content: [{ type: 'text', text }], isError };
+  if (!isError && r && typeof r === 'object') result.structuredContent = r;
+  return result;
+}
+
+async function handleLine(line) {
+  if (!line.trim()) return;
+  let msg;
+  try { msg = JSON.parse(line); } catch { return; }
+  if (msg && msg.method === undefined) return; // a response from the client: ignore
+  const id = msg.id;
+  try {
+    if (msg.method === 'initialize') {
+      sendResult(id, {
+        protocolVersion: (msg.params && msg.params.protocolVersion) || '2025-06-18',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'zcode-plus', version: VERSION },
+      });
+      return;
+    }
+    if (msg.method === 'notifications/initialized') return;
+    if (msg.method === 'ping') { if (id !== undefined) sendResult(id, {}); return; }
+    if (msg.method === 'tools/list') { sendResult(id, { tools: TOOLS }); return; }
+    if (msg.method === 'tools/call') {
+      const name = msg.params && msg.params.name;
+      const args = (msg.params && msg.params.arguments) || {};
+      if (name === 'zcode_create_session') {
+        const r = await createSession({
+          workspacePath: args.workspacePath || process.cwd(),
+          prompt: args.prompt,
+          send: args.send !== false,
+        });
+        sendResult(id, toolResult(r, !r.ok));
+        return;
+      }
+      if (name === 'zcode_session_status') {
+        sendResult(id, toolResult(await status()));
+        return;
+      }
+      sendError(id, -32602, 'Unknown tool: ' + name);
+      return;
+    }
+    if (id !== undefined) sendError(id, -32601, 'Method not found: ' + msg.method);
+  } catch (e) {
+    if (id !== undefined) sendResult(id, toolResult({ ok: false, error: String((e && e.message) || e) }, true));
+  }
+}
+
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+let chain = Promise.resolve();
+rl.on('line', (line) => {
+  chain = chain.then(() => handleLine(line)).catch((e) => {
+    process.stderr.write('mcp handler error: ' + String(e && e.stack || e) + '\n');
+  });
+});
+rl.on('close', () => { chain.finally(() => process.exit(0)); });

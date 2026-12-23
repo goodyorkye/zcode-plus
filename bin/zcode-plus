@@ -1,0 +1,29 @@
+#!/bin/sh
+# zcode-plus entry (macOS / Linux). Uses ZCode's own Electron as Node so no
+# system Node.js install is required. Falls back to `node` if ZCode is not
+# found here (the JS side will then show the usual ZCode path error).
+
+SELF="$0"
+while [ -L "$SELF" ]; do
+  LINK=$(readlink "$SELF")
+  case "$LINK" in
+    /*) SELF="$LINK" ;;
+    *) SELF="$(dirname "$SELF")/$LINK" ;;
+  esac
+done
+DIR=$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd -P)
+SCRIPT="$DIR/zcode-plus.mjs"
+
+APP="${ZCODE_APP_PATH:-}"
+case "$APP" in *.app|*.app/) APP="${APP%/}/Contents/MacOS/ZCode" ;; esac
+if [ -z "$APP" ] && [ -x "/Applications/ZCode.app/Contents/MacOS/ZCode" ]; then
+  APP="/Applications/ZCode.app/Contents/MacOS/ZCode"
+fi
+if [ -z "$APP" ] && [ -x "$HOME/Applications/ZCode.app/Contents/MacOS/ZCode" ]; then
+  APP="$HOME/Applications/ZCode.app/Contents/MacOS/ZCode"
+fi
+
+if [ -n "$APP" ] && [ -x "$APP" ]; then
+  ELECTRON_RUN_AS_NODE=1 exec "$APP" "$SCRIPT" "$@"
+fi
+exec node "$SCRIPT" "$@"

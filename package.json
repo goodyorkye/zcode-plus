@@ -1,0 +1,39 @@
+{
+  "name": "zcode-plus",
+  "version": "0.2.0",
+  "description": "Launch ZCode with a local extension + MCP bridge that creates project-scoped sessions inheriting the project's approval mode.",
+  "license": "MIT",
+  "repository": "github:goodyorkye/zcode-plus",
+  "author": "zcode-plus contributors",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "bin": {
+    "zcode-plus": "bin/zcode-plus.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "plugin",
+    "docs",
+    "marketplace.json",
+    "README.md",
+    "README.en.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/cli.mjs && node --check src/core.mjs && node --check src/lock.mjs && node --check src/launcher.mjs && node --check src/platform.mjs && node --check src/mcp-server.mjs && node --check bin/zcode-plus.mjs && node --check plugin/extension.mjs"
+  },
+  "keywords": [
+    "zcode",
+    "zcode-desktop",
+    "mcp",
+    "automation",
+    "sessions"
+  ]
+}
