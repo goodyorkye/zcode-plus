@@ -1,6 +1,6 @@
 {
   "name": "zcode-plus",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Launch ZCode with a local extension + MCP bridge that creates project-scoped sessions inheriting the project's approval mode.",
   "license": "MIT",
   "homepage": "https://github.com/goodyorkye/zcode-plus#readme",

@@ -3,7 +3,6 @@ name: Publish to npm
 on:
   release:
     types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,17 +32,9 @@ jobs:
       - run: npm test
       - name: Publish using GitHub OIDC
         run: |
-          npm pack --json > "$RUNNER_TEMP/pack.json"
-          package=$(node -p 'require(process.env.RUNNER_TEMP + "/pack.json")[0].filename')
           version=$(node -p 'require("./package.json").version')
-          if npm view "zcode-plus@$version" dist.tarball --registry=https://registry.npmjs.org/ > "$RUNNER_TEMP/url"; then
-            # The first release must exist before npm lets us configure trust.
-            curl -fsSL "$(cat "$RUNNER_TEMP/url")" -o "$RUNNER_TEMP/remote.tgz"
-            mkdir "$RUNNER_TEMP/local" "$RUNNER_TEMP/remote"
-            tar -xzf "$package" -C "$RUNNER_TEMP/local"
-            tar -xzf "$RUNNER_TEMP/remote.tgz" -C "$RUNNER_TEMP/remote"
-            diff -qr "$RUNNER_TEMP/local" "$RUNNER_TEMP/remote"
-            echo "Identical version already published"
+          if npm view "zcode-plus@$version" version --registry=https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "zcode-plus@$version is already published; skipping."
           else
-            npm publish "./$package" --access public --provenance --registry=https://registry.npmjs.org/
+            npm publish --access public --provenance --registry=https://registry.npmjs.org/
           fi

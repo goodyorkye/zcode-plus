@@ -53,7 +53,7 @@ steps to reproduce and the relevant log lines from ZCode's log directory
 Keep package.json, marketplace.json and plugin/.zcode-plugin/plugin.json on the
 same version. After CI passes, publish a stable GitHub Release tagged
 `vX.Y.Z` on that commit. The `publish.yml` workflow tests the tagged source
-and publishes to npm through GitHub OIDC. Configure the package trusted
-publisher for `goodyorkye/zcode-plus`, file `publish.yml`, direct publishing
-enabled, no environment. No npm token is stored in GitHub.
-To retry before the version exists on npm, run the workflow on that tag.
+and publishes to npm through GitHub OIDC. If the version already exists on
+npm, the workflow skips publishing. Configure the package trusted publisher
+for `goodyorkye/zcode-plus`, file `publish.yml`, direct publishing enabled,
+no environment. No npm token is stored in GitHub.
